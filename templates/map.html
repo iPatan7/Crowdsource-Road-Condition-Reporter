@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Crowdsource Road Condition Reporter</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  
+  <!-- Custom CSS -->
+  <link href="../frontend/styles.css" rel="stylesheet">
+  
+  <!-- Firebase SDK -->
+  <script type="module">
+    // Import the functions you need from the SDKs you need
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-analytics.js";
+    import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-auth.js";
+
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyBo2UZl7CNmqi_qE9vBvhj0MvI1gs-DpVk",
+      authDomain: "roadconditionreporter-2a915.firebaseapp.com",
+      projectId: "roadconditionreporter-2a915",
+      storageBucket: "roadconditionreporter-2a915.firebasestorage.app",
+      messagingSenderId: "686393091393",
+      appId: "1:686393091393:web:f56ed0c46aac1b37e46dc0",
+      measurementId: "G-JJYRHPQXDW"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const auth = getAuth(app);
+
+    // Make auth available globally
+    window.auth = auth;
+    window.signOut = signOut;
+
+    // Cache DOM elements for better performance
+    let loginBtn = null;
+    let userMenu = null;
+    let isMenuOpen = false;
+
+    // Optimized authentication state handler
+    onAuthStateChanged(auth, (user) => {
+      if (!loginBtn) {
+        loginBtn = document.querySelector('.login-btn');
+      }
+      
+      if (user) {
+        // User is signed in
+        console.log('User is signed in:', user.email);
+        updateLoginButton(user);
+      } else {
+        // User is signed out
+        console.log('User is signed out');
+        updateLoginButton(null);
+      }
+    });
+
+    // Optimized login button update
+    function updateLoginButton(user) {
+      if (!loginBtn) return;
+      
+      if (user) {
+        loginBtn.textContent = `👤 ${user.displayName || user.email.split('@')[0]}`;
+        loginBtn.href = '#';
+        loginBtn.onclick = handleUserMenuClick;
+      } else {
+        loginBtn.textContent = '🔐 Login';
+        loginBtn.href = '../frontend/auth.html';
+        loginBtn.onclick = null;
+      }
+    }
+
+    // Optimized user menu click handler
+    function handleUserMenuClick(e) {
+      e.preventDefault();
+      toggleUserMenu();
+    }
+
+    // Optimized user menu toggle
+    function toggleUserMenu() {
+      if (!userMenu) {
+        createUserMenu();
+      }
+      
+      if (isMenuOpen) {
+        hideUserMenu();
+      } else {
+        showUserMenu();
+      }
+    }
+
+    // Create user menu once
+    function createUserMenu() {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      userMenu = document.createElement('div');
+      userMenu.className = 'user-menu';
+      userMenu.innerHTML = `
+        <div class="user-menu-content">
+          <div class="user-info">
+            <span class="user-name">${user.displayName || user.email.split('@')[0]}</span>
+            <span class="user-email">${user.email}</span>
+          </div>
+          <div class="user-menu-actions">
+            <button onclick="window.location.href='../frontend/profile.html'" class="user-menu-btn">👤 Profile</button>
+            <button onclick="window.location.href='../frontend/change-password.html'" class="user-menu-btn">🔒 Change Password</button>
+            <button onclick="logout()" class="user-menu-btn logout-btn">🚪 Logout</button>
+          </div>
+        </div>
+      `;
+      
+      // Position the menu relative to the login button
+      const loginBtnRect = loginBtn.getBoundingClientRect();
+      userMenu.style.position = 'fixed';
+      userMenu.style.top = (loginBtnRect.bottom + 8) + 'px';
+      userMenu.style.right = (window.innerWidth - loginBtnRect.right) + 'px';
+      
+      document.body.appendChild(userMenu);
+      
+      // Add click outside listener
+      document.addEventListener('click', handleClickOutside);
+    }
+
+    // Show user menu
+    function showUserMenu() {
+      if (!userMenu) return;
+      
+      userMenu.classList.add('show');
+      loginBtn.classList.add('menu-open');
+      isMenuOpen = true;
+    }
+
+    // Hide user menu
+    function hideUserMenu() {
+      if (!userMenu) return;
+      
+      userMenu.classList.remove('show');
+      loginBtn.classList.remove('menu-open');
+      isMenuOpen = false;
+    }
+
+    // Handle clicks outside menu
+    function handleClickOutside(e) {
+      if (!userMenu || !isMenuOpen) return;
+      
+      if (!userMenu.contains(e.target) && !e.target.closest('.login-btn')) {
+        hideUserMenu();
+      }
+    }
+
+    // Reposition menu on window resize
+    function repositionMenu() {
+      if (userMenu && isMenuOpen && loginBtn) {
+        const loginBtnRect = loginBtn.getBoundingClientRect();
+        userMenu.style.top = (loginBtnRect.bottom + 8) + 'px';
+        userMenu.style.right = (window.innerWidth - loginBtnRect.right) + 'px';
+      }
+    }
+
+    // Add window resize listener
+    window.addEventListener('resize', repositionMenu);
+
+    // Optimized logout function
+    window.logout = async function() {
+      try {
+        await signOut(auth);
+        if (userMenu) {
+          userMenu.remove();
+          userMenu = null;
+          isMenuOpen = false;
+        }
+        window.location.reload();
+      } catch (error) {
+        console.error('Error signing out:', error);
+        alert('Error signing out. Please try again.');
+      }
+    };
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      if (userMenu) {
+        userMenu.remove();
+      }
+      document.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('resize', repositionMenu);
+    });
+  </script>
+</head>
+<body>
+  <!-- Header with Logos -->
+  <header class="header">
+    <div class="header-content">
+      <div class="logo-section">
+        <img src="../frontend/National_Highways_logo.svg" alt="NHAI Logo" class="nhai-logo">
+        <div>
+          <h1 class="app-title">Crowdsource Road Condition Reporter</h1>
+        </div>
+      </div>
+      <div class="header-nav">
+        <ul class="nav-links">
+          <li><a href="#" class="nav-link active">🏠 Home</a></li>
+          <li><a href="#" class="nav-link">📋 Reports</a></li>
+          <li><a href="#" class="nav-link">📞 Contact</a></li>
+          <li><a href="#" class="nav-link">❓ Help</a></li>
+        </ul>
+        <div class="nhai-collaboration">
+          <img src="../frontend/National_Highways_logo.svg" alt="NHAI" class="nhai-collaboration-logo">
+          <span>NHAI Collaboration</span>
+        </div>
+        <a href="../frontend/auth.html" class="login-btn">🔐 Login</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="container text-center">
+        
+      <!-- Hero Section -->
+      <div class="hero-section">
+        <div class="hero-content">
+          <h2 class="hero-title">🚀 AI-Powered Road Safety</h2>
+          <p class="hero-subtitle">
+            Experience the future of road maintenance with our advanced AI system that detects potholes 
+            with high accuracy using cutting-edge machine learning technology.
+          </p>
+          <div class="hero-features">
+            <div class="hero-feature">
+              <span class="hero-feature-icon">🤖</span>
+              <span>AI Detection</span>
+            </div>
+            <div class="hero-feature">
+              <span class="hero-feature-icon">📱</span>
+              <span>Easy Upload</span>
+            </div>
+            <div class="hero-feature">
+              <span class="hero-feature-icon">📍</span>
+              <span>GPS Mapping</span>
+            </div>
+            <div class="hero-feature">
+              <span class="hero-feature-icon">⚡</span>
+              <span>Real-time Results</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Upload Section - More Prominent -->
+      <div class="upload-section">
+        <div class="card p-4">
+          <input type="file" id="imageUpload" class="form-control mb-3" accept="image/*" onchange="previewImage()" />
+          
+          <img id="preview" src="#" alt="Image Preview" class="img-fluid d-none" />
+
+          <div class="row mb-3">
+            <div class="col">
+              <input type="text" id="lat" class="form-control" placeholder="Latitude (optional)">
+            </div>
+            <div class="col">
+              <input type="text" id="lon" class="form-control" placeholder="Longitude (optional)">
+            </div>
+          </div>
+
+          <button class="btn btn-primary w-100" onclick="sendImage()">Upload & Analyze</button>
+
+          <div id="loading" class="text-light mt-3 d-none">⏳ Analyzing image...</div>
+          <div id="result" class="result-box d-none mt-3"></div>
+        </div>
+      </div>
+
+      <!-- Map Section - More Prominent -->
+      <div class="card p-4">
+        <h3 class="text-light mb-3">📍 Location Map</h3>
+        <div id="map"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-content">
+      <div class="row">
+        <div class="col-md-4">
+          <div class="footer-section">
+            <h4 class="footer-title">About This System</h4>
+            <p class="footer-text">
+              Advanced AI-powered pothole detection system developed for the National Highways Authority of India (NHAI) 
+              to improve road safety and maintenance efficiency.
+            </p>
+            <p class="footer-text">
+              <strong>Developed by Team Config</strong>
+            </p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="footer-section">
+            <h4 class="footer-title">Quick Links</h4>
+            <ul class="footer-links">
+              <li><a href="#" onclick="showDisclaimer()">Disclaimer</a></li>
+              <li><a href="#" onclick="showAcknowledgements()">Acknowledgements</a></li>
+              <li><a href="https://nhai.gov.in" target="_blank">NHAI Official Website</a></li>
+              <li><a href="#" onclick="showPrivacyPolicy()">Privacy Policy</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="footer-section">
+            <h4 class="footer-title">Contact & Support</h4>
+            <p class="footer-text">
+              For technical support or questions about this system, please contact the NHAI technical team.
+            </p>
+            <p class="footer-text">
+              Email: support@nhai.gov.in<br>
+              Phone: 1800-111-111
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2024 National Highways Authority of India. All rights reserved.</p>
+        <p>Developed with ❤️ for safer roads across India</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Disclaimer Modal -->
+  <div id="disclaimerModal" class="disclaimer-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('disclaimerModal')">&times;</button>
+      <h3 class="text-light mb-3">Disclaimer</h3>
+      <div class="text-light">
+        <p><strong>Important Notice:</strong></p>
+        <ul>
+          <li>This AI-powered pothole detection system is designed to assist road maintenance teams and should not be used as the sole basis for road safety decisions.</li>
+          <li>The accuracy of detection depends on image quality, lighting conditions, and various environmental factors.</li>
+          <li>All detected potholes should be verified by qualified personnel before any maintenance actions are taken.</li>
+          <li>The National Highways Authority of India (NHAI) is not liable for any decisions made based on this system's output.</li>
+          <li>This system is intended for official use by authorized personnel only.</li>
+        </ul>
+        <p><strong>Data Privacy:</strong></p>
+        <ul>
+          <li>All uploaded images are processed securely and are not stored permanently.</li>
+          <li>Location data is used solely for mapping and reporting purposes.</li>
+          <li>No personal information is collected or stored by this system.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Acknowledgements Modal -->
+  <div id="acknowledgementsModal" class="disclaimer-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('acknowledgementsModal')">&times;</button>
+      <h3 class="text-light mb-3">Acknowledgements</h3>
+      <div class="text-light">
+        <p><strong>Technology Partners:</strong></p>
+        <ul>
+          <li>Google Maps API for location services and mapping</li>
+          <li>TensorFlow/Keras for AI model development</li>
+          <li>OpenCV for image processing</li>
+          <li>Bootstrap and Tailwind CSS for responsive design</li>
+        </ul>
+        <p><strong>Development Team:</strong></p>
+        <ul>
+          <li>AI/ML Engineers for model development and training</li>
+          <li>Full-stack developers for web application</li>
+          <li>UI/UX designers for user interface</li>
+          <li>Quality assurance team for testing and validation</li>
+        </ul>
+        <p><strong>Special Thanks:</strong></p>
+        <ul>
+          <li>NHAI officials for guidance and requirements</li>
+          <li>Road maintenance teams for field testing</li>
+          <li>Open source community for various libraries and tools</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Privacy Policy Modal -->
+  <div id="privacyModal" class="disclaimer-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('privacyModal')">&times;</button>
+      <h3 class="text-light mb-3">Privacy Policy</h3>
+      <div class="text-light">
+        <p><strong>Data Collection:</strong></p>
+        <ul>
+          <li>This system only processes road images for pothole detection</li>
+          <li>No personal information is collected or stored</li>
+          <li>Location data is used only for mapping purposes</li>
+          <li>Images are processed in real-time and not permanently stored</li>
+        </ul>
+        <p><strong>Data Security:</strong></p>
+        <ul>
+          <li>All data transmission is encrypted using HTTPS</li>
+          <li>Images are processed securely on NHAI servers</li>
+          <li>No third-party access to uploaded data</li>
+          <li>Regular security audits are conducted</li>
+        </ul>
+        <p><strong>Data Retention:</strong></p>
+        <ul>
+          <li>Processed images are automatically deleted after analysis</li>
+          <li>Only detection results and coordinates are stored for reporting</li>
+          <li>No personal data is retained beyond the session</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/script.js"></script>
+
+  <script>
+    // Modal functions
+    function showDisclaimer() {
+      document.getElementById('disclaimerModal').style.display = 'block';
+    }
+
+    function showAcknowledgements() {
+      document.getElementById('acknowledgementsModal').style.display = 'block';
+    }
+
+    function showPrivacyPolicy() {
+      document.getElementById('privacyModal').style.display = 'block';
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = 'none';
+    }
+
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+      const modals = document.querySelectorAll('.disclaimer-modal');
+      modals.forEach(modal => {
+        if (event.target === modal) {
+          modal.style.display = 'none';
+        }
+      });
+    }
+  </script>
+
+  <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key={{AIzaSyAJrUxN_k5oRYBDLKeCry6M64lTj4F9Ayo }}&callback=initMap">
+  </script>
+</body>
+</html>
